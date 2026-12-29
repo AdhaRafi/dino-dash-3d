@@ -27,9 +27,10 @@ export class ParticleSystem {
       opacity: 0.65,
     });
     this.sparkMat = new THREE.MeshBasicMaterial({
-      color: 0xE76F51,
+      color: new THREE.Color(2.4, 0.95, 0.3),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
+      toneMapped: false,
     });
   }
 

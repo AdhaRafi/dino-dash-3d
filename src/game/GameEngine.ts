@@ -5,6 +5,8 @@ import { Environment } from './Environment';
 import { ParticleSystem } from './Particles';
 import { SoundEffects } from '../audio/SoundEffects';
 import { AssetLoader } from './AssetLoader';
+import { PBRTextures } from './PBRTextures';
+import { PostProcessingPipeline } from './PostProcessing';
 
 export type GameEngineState = 'start' | 'playing' | 'paused' | 'gameover';
 export type CameraViewMode = 'cinematic' | 'side';
@@ -35,6 +37,7 @@ export class GameEngine {
   private obstacles: ObstacleManager;
   private environment: Environment;
   private particles: ParticleSystem;
+  private postProcessing: PostProcessingPipeline;
 
   // Gameplay Settings & Variables
   private score: number = 0;
@@ -95,10 +98,10 @@ export class GameEngine {
       this.cameraMode = savedCam;
     }
 
-    // Three.js Scene Setup (Fog distance tuned so mountains and sky gradient are crisp and majestic)
+    // Three.js Scene Setup with exponential atmospheric mist for filmic depth
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xFDE6B8);
-    this.scene.fog = new THREE.Fog(0xE8CE9A, 30, 95);
+    this.scene.background = new THREE.Color(0xb8a586);
+    this.scene.fog = new THREE.FogExp2(0xb8a586, 0.019);
 
     const aspect = this.canvas.clientWidth / this.canvas.clientHeight || 16 / 9;
     this.camera = new THREE.PerspectiveCamera(44, aspect, 0.1, 100);
@@ -110,16 +113,24 @@ export class GameEngine {
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentCamLook);
 
-    // WebGLRenderer setup
+    // WebGLRenderer setup with ACES Filmic Tone Mapping for PBR & HDR Bloom
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
+    const initW = Math.max(1, this.canvas.clientWidth);
+    const initH = Math.max(1, this.canvas.clientHeight);
+    this.renderer.setSize(initW, initH, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.94;
+
+    // Baked PBR Environment Map for realistic metallic & roughness reflections
+    this.scene.environment = PBRTextures.getInstance().getEnvironmentMap(this.renderer);
+    this.scene.environmentIntensity = 0.42;
 
     // Preload authentic 3D models and textures from Blender scene
     AssetLoader.getInstance().loadAll();
@@ -132,6 +143,15 @@ export class GameEngine {
     this.obstacles = new ObstacleManager(this.scene);
     this.dino = new Dino();
     this.scene.add(this.dino.mesh);
+
+    // Post-Processing Pipeline: Volumetric Light + Emissive Bloom + Color Grading + ACES + FXAA
+    this.postProcessing = new PostProcessingPipeline(
+      this.renderer,
+      this.scene,
+      this.camera,
+      initW,
+      initH
+    );
 
     // Setup Dino VFX callbacks
     this.dino.onFootstep = (x, y, z) => {
@@ -429,7 +449,21 @@ export class GameEngine {
   };
 
   private render() {
-    this.renderer.render(this.scene, this.camera);
+    this.camera.updateMatrixWorld();
+    const atm = this.environment.getAtmosphereState();
+    this.postProcessing.updateAtmosphere({
+      sunLight: this.environment.sunLight,
+      camera: this.camera,
+      sunDir: atm.sunDir,
+      sunColorHex: atm.sunColorHex,
+      scatterIntensity: atm.scatterIntensity,
+      bloomStrength: atm.bloomStrength,
+      warmth: atm.warmth,
+      shadowTintHex: atm.shadowTintHex,
+      highlightTintHex: atm.highlightTintHex,
+      time: atm.time,
+    });
+    this.postProcessing.render();
   }
 
   public handleResize() {
@@ -440,6 +474,7 @@ export class GameEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.postProcessing.setSize(this.renderer, width, height);
     this.render();
   }
 
@@ -447,6 +482,7 @@ export class GameEngine {
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
     }
+    this.postProcessing.dispose();
     this.renderer.dispose();
   }
 }

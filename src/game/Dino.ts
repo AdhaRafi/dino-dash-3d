@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PBRTextures } from './PBRTextures';
 
 export type DinoAnimationState = 'idle' | 'run' | 'jump' | 'hit' | 'duck';
 export type DinoSkinColor = 'ijo' | 'cokelat';
@@ -36,15 +37,15 @@ export class Dino {
   public onLand?: (x: number, z: number) => void;
   private lastFootstepPhase: number = 0;
 
-  // Materials with Lambert shading for crisp, vibrant cartoon lighting
-  private bodyMat: THREE.MeshLambertMaterial;
-  private darkMat: THREE.MeshLambertMaterial;
-  private bellyMat: THREE.MeshLambertMaterial;
-  private eyeWhiteMat: THREE.MeshLambertMaterial;
-  private irisMat: THREE.MeshLambertMaterial;
-  private pupilMat: THREE.MeshLambertMaterial;
-  private teethMat: THREE.MeshLambertMaterial;
-  private clawMat: THREE.MeshLambertMaterial;
+  // PBR Materials with procedural reptilian scale bump & roughness maps
+  private bodyMat: THREE.MeshStandardMaterial;
+  private darkMat: THREE.MeshStandardMaterial;
+  private bellyMat: THREE.MeshStandardMaterial;
+  private eyeWhiteMat: THREE.MeshStandardMaterial;
+  private irisMat: THREE.MeshStandardMaterial;
+  private pupilMat: THREE.MeshStandardMaterial;
+  private teethMat: THREE.MeshStandardMaterial;
+  private clawMat: THREE.MeshStandardMaterial;
 
   // Collision bounding box
   private boxHelper: THREE.Box3 = new THREE.Box3();
@@ -53,46 +54,74 @@ export class Dino {
     this.mesh = new THREE.Group();
     this.mesh.name = 'DinoDashTRex';
 
-    // Rich desert-reptilian palette
-    this.bodyMat = new THREE.MeshLambertMaterial({
-      color: 0x589446,
-      flatShading: true,
-    });
-    this.darkMat = new THREE.MeshLambertMaterial({
-      color: 0x325c26,
-      flatShading: true,
-    });
-    this.bellyMat = new THREE.MeshLambertMaterial({
-      color: 0xecd9b0,
-      flatShading: true,
-    });
-    this.eyeWhiteMat = new THREE.MeshLambertMaterial({
+    const pbr = PBRTextures.getInstance();
+
+    // Weathered reptilian PBR palette with full diffuse scale mottling, normalMap & roughnessMap
+    this.bodyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      map: pbr.dinoGreenPbr.map,
+      normalMap: pbr.dinoGreenPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: pbr.dinoGreenPbr.roughnessMap,
+      roughness: 0.56,
+      metalness: 0.06,
+    });
+    this.darkMat = new THREE.MeshStandardMaterial({
+      color: 0x769468,
+      map: pbr.dinoGreenPbr.map,
+      normalMap: pbr.dinoGreenPbr.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: pbr.dinoGreenPbr.roughnessMap,
+      roughness: 0.48,
+      metalness: 0.08,
+    });
+    this.bellyMat = new THREE.MeshStandardMaterial({
+      color: 0xd9c7a0,
+      normalMap: pbr.dinoGreenPbr.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: pbr.dinoGreenPbr.roughnessMap,
+      roughness: 0.68,
+      metalness: 0.02,
+    });
+    this.eyeWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.2,
+      metalness: 0.05,
       flatShading: true,
     });
-    this.irisMat = new THREE.MeshLambertMaterial({
+    this.irisMat = new THREE.MeshStandardMaterial({
       color: 0xf0a018,
+      emissive: 0xd98014,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+      metalness: 0.1,
       flatShading: true,
     });
-    this.pupilMat = new THREE.MeshLambertMaterial({
+    this.pupilMat = new THREE.MeshStandardMaterial({
       color: 0x181818,
+      roughness: 0.15,
+      metalness: 0.1,
       flatShading: true,
     });
-    this.teethMat = new THREE.MeshLambertMaterial({
+    this.teethMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
+      roughness: 0.22,
+      metalness: 0.05,
       flatShading: true,
     });
-    this.clawMat = new THREE.MeshLambertMaterial({
+    this.clawMat = new THREE.MeshStandardMaterial({
       color: 0x222222,
+      roughness: 0.28,
+      metalness: 0.25,
       flatShading: true,
     });
 
     this.dinoRoot = new THREE.Group();
     this.buildSculptedTRex();
 
-    // Scale and position so feet rest cleanly on y = 0
+    // Scale and position so feet rest cleanly on mirror road top (y = 0.012)
     this.dinoRoot.scale.setScalar(this.modelScale);
-    this.dinoRoot.position.set(-0.2, 0, 0);
+    this.dinoRoot.position.set(-0.2, 0.012, 0);
 
     this.mesh.add(this.dinoRoot);
   }
@@ -291,15 +320,22 @@ export class Dino {
   }
 
   public setSkinColor(color: DinoSkinColor) {
+    const pbr = PBRTextures.getInstance();
     if (color === 'ijo') {
-      this.bodyMat.color.set(0x589446);
-      this.darkMat.color.set(0x325c26);
-      this.bellyMat.color.set(0xecd9b0);
+      this.bodyMat.map = pbr.dinoGreenPbr.map;
+      this.darkMat.map = pbr.dinoGreenPbr.map;
+      this.bodyMat.color.set(0xffffff);
+      this.darkMat.color.set(0x769468);
+      this.bellyMat.color.set(0xd9c7a0);
     } else {
-      this.bodyMat.color.set(0x9e6038);
-      this.darkMat.color.set(0x5c3218);
-      this.bellyMat.color.set(0xecd9b0);
+      this.bodyMat.map = pbr.dinoBrownPbr.map;
+      this.darkMat.map = pbr.dinoBrownPbr.map;
+      this.bodyMat.color.set(0xffffff);
+      this.darkMat.color.set(0x8c6852);
+      this.bellyMat.color.set(0xd9c7a0);
     }
+    this.bodyMat.needsUpdate = true;
+    this.darkMat.needsUpdate = true;
   }
 
   public jump(): boolean {

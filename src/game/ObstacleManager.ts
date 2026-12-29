@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AssetLoader } from './AssetLoader';
+import { PBRTextures } from './PBRTextures';
 
 export interface ObstacleItem {
   group: THREE.Group;
@@ -18,16 +19,16 @@ export class ObstacleManager {
   public onObstacleCleared?: (x: number, y: number) => void;
   private assetLoader: AssetLoader;
 
-  // Materials matching desert palette and fallback
-  private cactusMat: THREE.MeshLambertMaterial;
-  private thornMat: THREE.MeshLambertMaterial;
-  private rockMat1: THREE.MeshLambertMaterial;
-  private rockMat2: THREE.MeshLambertMaterial;
-  private rockMat3: THREE.MeshLambertMaterial;
-  private birdMat: THREE.MeshLambertMaterial;
-  private beakMat: THREE.MeshLambertMaterial;
-  private wingMat: THREE.MeshLambertMaterial;
-  private eyeWhiteMat: THREE.MeshLambertMaterial;
+  // PBR Materials matching desert palette and fallback
+  private cactusMat: THREE.MeshStandardMaterial;
+  private thornMat: THREE.MeshStandardMaterial;
+  private rockMat1: THREE.MeshStandardMaterial;
+  private rockMat2: THREE.MeshStandardMaterial;
+  private rockMat3: THREE.MeshStandardMaterial;
+  private birdMat: THREE.MeshStandardMaterial;
+  private beakMat: THREE.MeshStandardMaterial;
+  private wingMat: THREE.MeshStandardMaterial;
+  private eyeWhiteMat: THREE.MeshStandardMaterial;
 
   // Spawning logic
   private nextSpawnX: number = 32.0;
@@ -38,17 +39,69 @@ export class ObstacleManager {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     this.assetLoader = AssetLoader.getInstance();
+    const pbr = PBRTextures.getInstance();
 
-    // Fallback materials
-    this.cactusMat = new THREE.MeshLambertMaterial({ color: 0x4f8f3c, flatShading: true });
-    this.thornMat = new THREE.MeshLambertMaterial({ color: 0xf3ecc0, flatShading: true });
-    this.rockMat1 = new THREE.MeshLambertMaterial({ color: 0x6b5a4c, flatShading: true });
-    this.rockMat2 = new THREE.MeshLambertMaterial({ color: 0x7d6a58, flatShading: true });
-    this.rockMat3 = new THREE.MeshLambertMaterial({ color: 0x5a4c40, flatShading: true });
-    this.birdMat = new THREE.MeshLambertMaterial({ color: 0x8a7766, flatShading: true });
-    this.beakMat = new THREE.MeshLambertMaterial({ color: 0xf0a030, flatShading: true });
-    this.wingMat = new THREE.MeshLambertMaterial({ color: 0xa8927e, flatShading: true });
-    this.eyeWhiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    // PBR obstacle materials with real normal maps
+    this.cactusMat = new THREE.MeshStandardMaterial({
+      color: 0x5da446,
+      map: pbr.cactusMap,
+      normalMap: pbr.cactusNormalMap,
+      roughness: 0.68,
+      metalness: 0.04,
+      flatShading: true,
+    });
+    this.thornMat = new THREE.MeshStandardMaterial({
+      color: 0xf3ecc0,
+      roughness: 0.5,
+      metalness: 0.05,
+      flatShading: true,
+    });
+    this.rockMat1 = new THREE.MeshStandardMaterial({
+      color: 0x8b7460,
+      normalMap: pbr.rockNormalMap,
+      roughness: 0.86,
+      metalness: 0.06,
+      flatShading: true,
+    });
+    this.rockMat2 = new THREE.MeshStandardMaterial({
+      color: 0x9b826d,
+      normalMap: pbr.rockNormalMap,
+      roughness: 0.82,
+      metalness: 0.08,
+      flatShading: true,
+    });
+    this.rockMat3 = new THREE.MeshStandardMaterial({
+      color: 0x705d4d,
+      normalMap: pbr.rockNormalMap,
+      roughness: 0.90,
+      metalness: 0.05,
+      flatShading: true,
+    });
+    this.birdMat = new THREE.MeshStandardMaterial({
+      color: 0x8a7766,
+      roughness: 0.55,
+      metalness: 0.08,
+      flatShading: true,
+    });
+    this.beakMat = new THREE.MeshStandardMaterial({
+      color: 0xf0a030,
+      roughness: 0.35,
+      metalness: 0.15,
+      flatShading: true,
+    });
+    this.wingMat = new THREE.MeshStandardMaterial({
+      color: 0xa8927e,
+      roughness: 0.62,
+      metalness: 0.05,
+      flatShading: true,
+    });
+    this.eyeWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xffd080,
+      emissive: 0xff8c20,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+      toneMapped: false,
+    });
   }
 
   private box(
@@ -270,6 +323,9 @@ export class ObstacleManager {
 
     const spawnX = Math.max(this.spawnAheadX, this.nextSpawnX);
     group.position.x = spawnX;
+    if (type !== 'bird') {
+      group.position.y = 0.012;
+    }
     this.scene.add(group);
 
     const box = new THREE.Box3().setFromObject(group);
